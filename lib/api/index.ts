@@ -274,53 +274,172 @@ export async function getDiscoveryData(locale: string) {
   return { discoveryContent };
 }
 
+// 🚀 UPDATED: Complete Project Showcase Function with All Image Fields
 export async function projectShowcaseData(locale: any) {
   const apiURL = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
   const assetURL = apiURL.replace(/\/api\/?$/, "");
 
+  // ✅ FIXED: Use projects endpoint instead of pages/galleries
+  const projectsParams = new URLSearchParams({
+    locale: locale,
+    publicationState: "preview",
+
+    // ✅ COMPLETE: Populate all image fields and relations
+    "populate[mainImage]": "*",
+    "populate[beforeImages]": "*",
+    "populate[afterImages]": "*",
+    "populate[processImages]": "*",
+    "populate[projectImages][populate][linkedProducts][populate][mainImage]": "*",
+    "populate[projectImages][populate][linkedProducts][populate][gallery]": "*",
+    "populate[projectImages][populate][linkedProducts][populate][category]": "*",
+    "populate[projectImages][populate][customImage]": "*",
+    "populate[projectImages][populate][customCategory]": "*",
+    "populate[materialsUsed][populate][mainImage]": "*",
+    "populate[materialsUsed][populate][category]": "*",
+    "populate[testimonial][populate][clientPhoto]": "*",
+
+    // ✅ FILTERS: Only featured projects for showcase
+    "filters[featured][$eq]": "true",
+
+    // ✅ SORTING: Most recent first
+    "sort[0]": "completionDate:desc",
+  });
+
+  // ✅ FIXED: Also fetch pages data to get title and description from project showcase section
   const pagesParams = new URLSearchParams({
     locale: locale,
     "populate[Sections][populate]": "*",
   });
 
-  const galleriesParams = new URLSearchParams({
-    locale: locale,
-    "populate[card][populate]": "backgroundImage",
-  });
+  try {
+    const [projectsRes, pagesRes] = await Promise.all([
+      authenticatedFetch(`${apiURL}/projects?${projectsParams.toString()}`),
+      authenticatedFetch(`${apiURL}/pages?${pagesParams.toString()}`)
+    ]);
 
-  const [res, resImages] = await Promise.all([
-    authenticatedFetch(`${apiURL}/pages?${pagesParams.toString()}`),
-    authenticatedFetch(`${apiURL}/galleries?${galleriesParams.toString()}`),
-  ]);
+    if (!projectsRes?.ok) {
+      throw new Error("Failed to fetch project data");
+    }
 
-  if (!res?.ok || !resImages?.ok) {
-    throw new Error("Failed to fetch data");
+    if (!pagesRes?.ok) {
+      throw new Error("Failed to fetch pages data");
+    }
+
+    const projectsJson = await projectsRes.json();
+    const pagesJson = await pagesRes.json();
+
+    // ✅ EXTRACT: Get title and description from pages project showcase section
+    const showcaseSection = pagesJson?.data?.[0]?.Sections?.find(
+      (section: any) => section.__component === "common.project-showcase"
+    );
+
+    const projects = projectsJson?.data?.map((project: any) => {
+      const attrs = project.attributes || project;
+
+      return {
+        id: project.id,
+        documentId: project.documentId,
+        title: attrs.title,
+        slug: attrs.slug,
+        description: attrs.description,
+        shortDescription: attrs.shortDescription,
+        projectCategory: attrs.projectCategory,
+        location: attrs.location,
+        client: attrs.client,
+        completionDate: attrs.completionDate,
+        projectSize: attrs.projectSize,
+        featured: attrs.featured,
+        challenges: attrs.challenges,
+        solutions: attrs.solutions,
+        results: attrs.results,
+
+        // 🖼️ MAIN IMAGE
+        mainImage: attrs.mainImage ? (() => {
+          const img = attrs.mainImage;
+          return {
+            id: img.id,
+            url: img.formats?.large?.url ?
+              `${assetURL}${img.formats.large.url}` :
+              `${assetURL}${img.url}`,
+            thumbnail: img.formats?.thumbnail?.url ?
+              `${assetURL}${img.formats.thumbnail.url}` :
+              `${assetURL}${img.url}`,
+            alt: img.alternativeText || attrs.title,
+            caption: img.caption,
+            width: img.width,
+            height: img.height
+          };
+        })() : null,
+
+        // 🖼️ BEFORE IMAGES (Multiple)
+        beforeImages: (attrs.beforeImages || []).map((img: any) => ({
+          id: img.id,
+          url: img.formats?.large?.url ?
+            `${assetURL}${img.formats.large.url}` :
+            `${assetURL}${img.url}`,
+          thumbnail: img.formats?.thumbnail?.url ?
+            `${assetURL}${img.formats.thumbnail.url}` :
+            `${assetURL}${img.url}`,
+          alt: img.alternativeText || `${attrs.title} - Before`,
+          caption: img.caption,
+          width: img.width,
+          height: img.height
+        })),
+
+        // 🖼️ AFTER IMAGES (Multiple)
+        afterImages: (attrs.afterImages || []).map((img: any) => ({
+          id: img.id,
+          url: img.formats?.large?.url ?
+            `${assetURL}${img.formats.large.url}` :
+            `${assetURL}${img.url}`,
+          thumbnail: img.formats?.thumbnail?.url ?
+            `${assetURL}${img.formats.thumbnail.url}` :
+            `${assetURL}${img.url}`,
+          alt: img.alternativeText || `${attrs.title} - After`,
+          caption: img.caption,
+          width: img.width,
+          height: img.height
+        })),
+
+        // 🖼️ PROCESS IMAGES (Multiple)
+        processImages: (attrs.processImages || []).map((img: any) => ({
+          id: img.id,
+          url: img.formats?.large?.url ?
+            `${assetURL}${img.formats.large.url}` :
+            `${assetURL}${img.url}`,
+          thumbnail: img.formats?.thumbnail?.url ?
+            `${assetURL}${img.formats.thumbnail.url}` :
+            `${assetURL}${img.url}`,
+          alt: img.alternativeText || `${attrs.title} - Process`,
+          caption: img.caption,
+          width: img.width,
+          height: img.height
+        })),
+
+        // 🔍 SEO
+        seoTitle: attrs.seoTitle,
+        seoDescription: attrs.seoDescription,
+
+        // 📅 Timestamps
+        createdAt: attrs.createdAt,
+        updatedAt: attrs.updatedAt,
+        publishedAt: attrs.publishedAt
+      };
+    }) || [];
+
+    return {
+      title: showcaseSection?.title || "Our Projects",
+      description: showcaseSection?.description || "Discover our latest projects and transformations",
+      projects,
+      images: projects, // For backward compatibility with existing frontend
+      total: projectsJson.meta?.pagination?.total || projects.length,
+      pagination: projectsJson.meta?.pagination
+    };
+
+  } catch (error) {
+    console.error("Error fetching project showcase data:", error);
+    throw error;
   }
-
-  const json = await res.json();
-  const json1 = await resImages.json();
-
-  const showcaseSection = json?.data?.[0]?.Sections?.find(
-    (section: any) => section.__component === "common.project-showcase"
-  );
-
-  const cards = json1?.data?.flatMap((entry: any) =>
-    entry.card.map((card: any) => ({
-      id: card.id,
-      title: card.title,
-      description: card.description,
-      height: card.height,
-      backgroundImage: card.backgroundImage?.url
-        ? `${assetURL}${card.backgroundImage.url}`
-        : null,
-    }))
-  );
-
-  return {
-    title: showcaseSection?.title || "",
-    description: showcaseSection?.description || "",
-    images: cards || [],
-  };
 }
 
 
@@ -1369,6 +1488,133 @@ export async function getImpressumData({ locale }: any) {
 
   const data = await res.json();
   return data;
+}
+
+// ✅ NEW: Get project catalogue data by slug with filtering and pagination
+export async function getProjectCatalogueBySlug({
+  locale,
+  slug,
+  category = null,
+  page = 1,
+  limit = 20
+}: {
+  locale: string;
+  slug: string;
+  category?: string | null;
+  page?: number;
+  limit?: number;
+}) {
+  const apiURL = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
+
+  // ✅ STEP 1: Get project data with all projectImages and linkedProducts
+  const projectParams = new URLSearchParams({
+    locale: locale,
+    "filters[slug][$eq]": slug,
+    "populate[mainImage]": "*",
+    "populate[projectImages][populate][linkedProducts][populate][mainImage]": "*",
+    "populate[projectImages][populate][linkedProducts][populate][category]": "*",
+    "populate[projectImages][populate][customImage]": "*",
+    "populate[projectImages][populate][customCategory]": "*",
+  });
+
+  try {
+    const projectRes = await authenticatedFetch(
+      `${apiURL}/projects?${projectParams.toString()}`
+    );
+
+    if (!projectRes?.ok) {
+      throw new Error("Failed to fetch project data");
+    }
+
+    const projectJson = await projectRes.json();
+    const project = projectJson?.data?.[0];
+
+    if (!project) {
+      throw new Error("Project not found");
+    }
+
+
+
+    // ✅ STEP 2: Extract and process all images from projectImages
+    const projectImages = project.projectImages || [];
+    let allImages: any[] = [];
+
+    projectImages.forEach((projectImage: any) => {
+      // Add linked products with their main images
+      if (projectImage.linkedProducts?.length > 0) {
+        projectImage.linkedProducts.forEach((product: any) => {
+          if (product.mainImage) {
+            allImages.push({
+              id: product.id,
+              type: 'product',
+              title: product.title,
+              slug: product.slug,
+              image: product.mainImage,
+              category: product.category,
+              productId: product.id,
+              documentId: product.documentId,
+            });
+          }
+        });
+      }
+
+      // Add custom images
+      if (projectImage.customImage) {
+        allImages.push({
+          id: `custom-${projectImage.id}`,
+          type: 'custom',
+          title: projectImage.customImage.name || 'Custom Image',
+          image: projectImage.customImage,
+          category: projectImage.customCategory,
+          customImageId: projectImage.id,
+        });
+      }
+    });
+
+    // ✅ STEP 3: Apply category filtering
+    if (category && category !== 'all') {
+      allImages = allImages.filter((image) => {
+        if (image.type === 'product') {
+          return image.category?.slug === category;
+        } else if (image.type === 'custom') {
+          return image.category?.slug === category;
+        }
+        return false;
+      });
+    }
+
+    // ✅ STEP 4: Apply pagination
+    const total = allImages.length;
+    const startIndex = (page - 1) * limit;
+    const endIndex = startIndex + limit;
+    const paginatedImages = allImages.slice(startIndex, endIndex);
+
+    // ✅ STEP 5: Calculate pagination metadata
+    const pagination = {
+      page,
+      pageSize: limit,
+      pageCount: Math.ceil(total / limit),
+      total,
+    };
+
+    return {
+      project: {
+        id: project.id,
+        documentId: project.documentId,
+        title: project.title,
+        slug: project.slug,
+        description: project.description,
+        mainImage: project.mainImage,
+      },
+      images: paginatedImages,
+      pagination,
+      total,
+    };
+
+  } catch (error) {
+    console.error("Error fetching project catalogue data:", error);
+    throw error;
+  }
 }
 
 export async function getDirectContactData({ locale }: any) {

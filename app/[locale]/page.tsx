@@ -49,7 +49,7 @@ export default async function Page({ params }: { params: { locale: string } }) {
     details: null,
   };
 
-  console.log("details", details);
+  console.log("projectShowcase", projectShowcase);
 
   return (
     <ParallaxWrapper>
@@ -71,7 +71,7 @@ export default async function Page({ params }: { params: { locale: string } }) {
               description="Our story section is temporarily unavailable."
             />
           )}
-        </ErrorBoundary>
+        </ErrorBoundary> */}
 
         <ErrorBoundary fallback={ContentErrorFallback}>
           {projectShowcase?.images?.length > 0 ? (
@@ -84,7 +84,7 @@ export default async function Page({ params }: { params: { locale: string } }) {
           )}
         </ErrorBoundary>
 
-        <ErrorBoundary fallback={ContentErrorFallback}>
+        {/* <ErrorBoundary fallback={ContentErrorFallback}>
           <Collections
             collectionCards={collectionCards?.collections || []}
             data={collectionData}

@@ -2,6 +2,7 @@
 
 import React, { useRef } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import brickHome from "@/assets/brickHome.png";
 import luxury from "@/assets/luxury.png";
 import Collecion1 from "@/assets/Collection1.png";
@@ -15,7 +16,7 @@ import { ParallaxProvider, useParallax } from "react-scroll-parallax";
 const GallerySection = ({ data }: any) => {
   const router = useRouter();
   const containerRef = useRef(null);
- 
+
   const backgroundParallax: any = useParallax({
     speed: -0, // Reduced to prevent gaping
     shouldAlwaysCompleteAnimation: false,
@@ -33,7 +34,10 @@ const GallerySection = ({ data }: any) => {
         <div ref={backgroundParallax.ref} className="absolute inset-0 -z-10">
           <div className="relative w-full h-[110%]">
             <Image
-              src={data?.images[0]?.backgroundImage}
+              src={
+                data?.images[0]?.mainImage?.url ||
+                data?.images[0]?.backgroundImage
+              }
               alt="Background"
               fill
               className="brightness-50 object-cover"
@@ -59,30 +63,30 @@ const GallerySection = ({ data }: any) => {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {data?.images.map((image: any, index: number, arr: any[]) => (
-                <div
-                  key={index}
-                  onClick={() => router.push("/projects")}
-                  className={`group relative h-64 sm:h-80 overflow-hidden rounded-lg shadow-lg hover:shadow-xl transition-all duration-500`}
-                >
-                  <div className="relative w-full h-full">
-                    <div className="relative w-full h-[300px]">
-                      <Image
-                        src={image.backgroundImage}
-                        alt={image.name||"image" }
-                        fill
-                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                        className="object-cover transition-transform duration-700 group-hover:scale-110"
-                        quality={90}
-                      />
-                    </div>
-                  </div>
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent flex flex-col justify-end p-6 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
-                    <span className="text-white text-lg font-medium">
-                      View Project
-                    </span>
+              <Link
+                key={index}
+                href={`/projects/catalogue/${image.slug}`}
+                className={`group relative h-64 sm:h-80 overflow-hidden rounded-lg shadow-lg hover:shadow-xl transition-all duration-500`}
+              >
+                <div className="relative w-full h-full">
+                  <div className="relative w-full h-[300px]">
+                    <Image
+                      src={image.mainImage?.url || image.backgroundImage}
+                      alt={image.title || image.name || "Project image"}
+                      fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                      className="object-cover transition-transform duration-700 group-hover:scale-110"
+                      quality={90}
+                    />
                   </div>
                 </div>
-              ))}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent flex flex-col justify-end p-6 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+                  <span className="text-white text-lg font-medium">
+                    {image.title || "View Project"}
+                  </span>
+                </div>
+              </Link>
+            ))}
           </div>
 
           {/* CTA Button */}
