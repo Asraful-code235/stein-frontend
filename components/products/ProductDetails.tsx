@@ -21,7 +21,7 @@ export default function ProductDetails() {
 
   const router = useRouter();
   const params = useParams();
-  const id = params.slug;
+  const id = params.slug; // Using slug as ID since that's what the route provides
 
   useEffect(() => {
     if (!id || !params?.locale) return;
@@ -31,7 +31,20 @@ export default function ProductDetails() {
       try {
         const data = await getProductById({ locale: params?.locale, id });
         setProduct(data);
-        setProductImages(data?.backgroundImage || []);
+
+        // ✅ FIXED: Handle image gallery properly
+        const images = [];
+        if (data?.mainImage) {
+          images.push(data.mainImage);
+        }
+        if (data?.gallery && data.gallery.length > 0) {
+          images.push(...data.gallery);
+        }
+        if (data?.backgroundImage) {
+          images.push(data.backgroundImage);
+        }
+        setProductImages(images);
+
         if (data?.variations?.sizes?.length > 0) {
           const firstSize = data.variations.sizes[0];
           if (firstSize.sizes?.length > 0) {
@@ -39,6 +52,7 @@ export default function ProductDetails() {
           }
         }
       } catch (err) {
+        console.error('Error fetching product:', err);
       } finally {
         setIsLoading(false);
       }
@@ -82,6 +96,8 @@ export default function ProductDetails() {
 
   const Swiper = SwiperOriginal as React.FC<SwiperProps & { children?: React.ReactNode }>;
   const SwiperSlide = SwiperSlideOriginal as React.FC<SwiperSlideProps & { children?: React.ReactNode }>;
+
+  console.log("product",product)
 
   if (isLoading) {
     return (

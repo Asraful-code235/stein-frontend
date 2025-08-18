@@ -31,8 +31,9 @@ function createAuthenticatedFetch() {
   };
 
   // Add authorization header if token is available
-  if (process.env.STRAPI_API_TOKEN) {
-    headers["Authorization"] = `Bearer ${process.env.STRAPI_API_TOKEN}`;
+  const token = process.env.STRAPI_API_TOKEN || process.env.NEXT_PUBLIC_STRAPI_API_TOKEN;
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
   }
 
   return async (url: string, options: RequestInit = {}): Promise<Response> => {
@@ -1019,34 +1020,53 @@ export async function getProductById({ locale, id }: any) {
   const apiURL = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
   const assetURL = apiURL.replace(/\/api\/?$/, "");
 
+  // ✅ FIXED: Use specific populate parameters instead of populate=*
+  const params = new URLSearchParams({
+    locale: locale,
+    "populate[mainImage]": "*",
+    "populate[gallery]": "*",
+    "populate[backgroundImage]": "*",
+    "populate[category]": "*",
+    "populate[colors]": "*",
+    "populate[sizes]": "*",
+    "populate[thickness]": "*",
+    "populate[variations][populate][sizes]": "*",
+    "populate[variations][populate][colors]": "*",
+    "populate[variations][populate][thicknesses]": "*",
+    "populate[catalogue][populate][file]": "*",
+  });
+
+  console.log(`Fetching product with ID: ${id}`);
+  console.log(`API URL: ${apiURL}/products/${id}?${params.toString()}`);
+
   const res = await authenticatedFetch(
-    `${apiURL}/products/${id}?locale=${locale}&populate=*`
+    `${apiURL}/products/${id}?${params.toString()}`
   );
 
+  console.log(`Response status: ${res.status}`);
+
   if (!res.ok) {
-    throw new Error("Failed to fetch product");
+    throw new Error(`Failed to fetch product: ${res.status} ${res.statusText}`);
   }
 
-  const { data } = await res.json();
+  const responseData = await res.json();
+  console.log('Product API response:', responseData);
+  const { data } = responseData;
 
-  const {
-    id: productId,
-    name,
-    slug,
-    description,
-    price,
-    category,
-    variations,
-    backgroundImage,
-    catalogue,
-  } = data;
+  // ✅ FIXED: Handle both Strapi v4 format and flattened format
+  const attrs = data.attributes || data;
+  const mainImage = attrs.mainImage?.data?.attributes || attrs.mainImage;
+  const backgroundImage = attrs.backgroundImage?.data?.attributes || attrs.backgroundImage;
+  const gallery = attrs.gallery?.data || attrs.gallery;
+  const category = attrs.category?.data?.attributes || attrs.category;
+  const catalogue = attrs.catalogue?.data?.attributes || attrs.catalogue;
 
-  // Add assetURL to each image and its formats
-  const backgroundImageWithFullUrls = backgroundImage.map((img: any) => ({
-    ...img,
-    url: assetURL + img.url,
+  // Process main image with full URLs
+  const mainImageWithFullUrls = mainImage ? {
+    ...mainImage,
+    url: assetURL + mainImage.url,
     formats: Object.fromEntries(
-      Object.entries(img.formats || {}).map(([key, format]: [string, any]) => [
+      Object.entries(mainImage.formats || {}).map(([key, format]: [string, any]) => [
         key,
         {
           ...format,
@@ -1054,10 +1074,51 @@ export async function getProductById({ locale, id }: any) {
         },
       ])
     ),
-  }));
+  } : null;
 
-  // Prepend assetURL to catalogue file if it exists
-  const updatedCatalogue = catalogue?.file
+  // Process background image with full URLs
+  const backgroundImageWithFullUrls = backgroundImage ? {
+    ...backgroundImage,
+    url: assetURL + backgroundImage.url,
+    formats: Object.fromEntries(
+      Object.entries(backgroundImage.formats || {}).map(([key, format]: [string, any]) => [
+        key,
+        {
+          ...format,
+          url: assetURL + format.url,
+        },
+      ])
+    ),
+  } : null;
+
+  // Process gallery images
+  const galleryWithFullUrls = gallery ? gallery.map((img: any) => {
+    const imgAttrs = img.attributes || img;
+    return {
+      ...imgAttrs,
+      url: assetURL + imgAttrs.url,
+      formats: Object.fromEntries(
+        Object.entries(imgAttrs.formats || {}).map(([key, format]: [string, any]) => [
+          key,
+          {
+            ...format,
+            url: assetURL + format.url,
+          },
+        ])
+      ),
+    };
+  }) : [];
+
+  // Process catalogue file
+  const updatedCatalogue = catalogue?.file?.data?.attributes
+    ? {
+        ...catalogue,
+        file: {
+          ...catalogue.file.data.attributes,
+          url: assetURL + catalogue.file.data.attributes.url,
+        },
+      }
+    : catalogue?.file
     ? {
         ...catalogue,
         file: {
@@ -1068,15 +1129,167 @@ export async function getProductById({ locale, id }: any) {
     : catalogue;
 
   return {
-    id: productId,
-    name,
-    slug,
-    description,
-    price,
+    id: data.id,
+    name: attrs.name,
+    slug: attrs.slug,
+    description: attrs.description,
+    price: attrs.price,
+    shortDescription: attrs.shortDescription,
+    materialType: attrs.materialType,
+    finish: attrs.finish,
+    origin: attrs.origin,
+    inStock: attrs.inStock,
+    stockQuantity: attrs.stockQuantity,
+    featured: attrs.featured,
     category,
-    variations,
+    variations: attrs.variations,
+    mainImage: mainImageWithFullUrls,
     backgroundImage: backgroundImageWithFullUrls,
+    gallery: galleryWithFullUrls,
     catalogue: updatedCatalogue,
+    colors: attrs.colors,
+    sizes: attrs.sizes,
+    thickness: attrs.thickness,
+  };
+}
+
+// ✅ NEW: Function to get product by slug instead of ID
+export async function getProductBySlug({ locale, slug }: any) {
+  const apiURL = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
+  const assetURL = apiURL.replace(/\/api\/?$/, "");
+
+  // ✅ FIXED: Use slug filter instead of ID
+  const params = new URLSearchParams({
+    locale: locale,
+    "filters[slug][$eq]": slug,
+    "populate[mainImage]": "*",
+    "populate[gallery]": "*",
+    "populate[backgroundImage]": "*",
+    "populate[category]": "*",
+    "populate[colors]": "*",
+    "populate[sizes]": "*",
+    "populate[thickness]": "*",
+    "populate[variations][populate][sizes]": "*",
+    "populate[variations][populate][colors]": "*",
+    "populate[variations][populate][thicknesses]": "*",
+    "populate[catalogue][populate][file]": "*",
+  });
+
+  const res = await authenticatedFetch(
+    `${apiURL}/products?${params.toString()}`
+  );
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch product: ${res.status} ${res.statusText}`);
+  }
+
+  const { data } = await res.json();
+
+  // Return null if no product found
+  if (!data || data.length === 0) {
+    return null;
+  }
+
+  // Use the first result (should be only one with unique slug)
+  const productData = data[0];
+
+  // ✅ FIXED: Handle both Strapi v4 format and flattened format
+  const attrs = productData.attributes || productData;
+  const mainImage = attrs.mainImage?.data?.attributes || attrs.mainImage;
+  const backgroundImage = attrs.backgroundImage?.data?.attributes || attrs.backgroundImage;
+  const gallery = attrs.gallery?.data || attrs.gallery;
+  const category = attrs.category?.data?.attributes || attrs.category;
+  const catalogue = attrs.catalogue?.data?.attributes || attrs.catalogue;
+
+  // Process main image with full URLs
+  const mainImageWithFullUrls = mainImage ? {
+    ...mainImage,
+    url: assetURL + mainImage.url,
+    formats: Object.fromEntries(
+      Object.entries(mainImage.formats || {}).map(([key, format]: [string, any]) => [
+        key,
+        {
+          ...format,
+          url: assetURL + format.url,
+        },
+      ])
+    ),
+  } : null;
+
+  // Process background image with full URLs
+  const backgroundImageWithFullUrls = backgroundImage ? {
+    ...backgroundImage,
+    url: assetURL + backgroundImage.url,
+    formats: Object.fromEntries(
+      Object.entries(backgroundImage.formats || {}).map(([key, format]: [string, any]) => [
+        key,
+        {
+          ...format,
+          url: assetURL + format.url,
+        },
+      ])
+    ),
+  } : null;
+
+  // Process gallery images
+  const galleryWithFullUrls = gallery ? gallery.map((img: any) => {
+    const imgAttrs = img.attributes || img;
+    return {
+      ...imgAttrs,
+      url: assetURL + imgAttrs.url,
+      formats: Object.fromEntries(
+        Object.entries(imgAttrs.formats || {}).map(([key, format]: [string, any]) => [
+          key,
+          {
+            ...format,
+            url: assetURL + format.url,
+          },
+        ])
+      ),
+    };
+  }) : [];
+
+  // Process catalogue file
+  const updatedCatalogue = catalogue?.file?.data?.attributes
+    ? {
+        ...catalogue,
+        file: {
+          ...catalogue.file.data.attributes,
+          url: assetURL + catalogue.file.data.attributes.url,
+        },
+      }
+    : catalogue?.file
+    ? {
+        ...catalogue,
+        file: {
+          ...catalogue.file,
+          url: assetURL + catalogue.file.url,
+        },
+      }
+    : catalogue;
+
+  return {
+    id: productData.id,
+    name: attrs.name,
+    slug: attrs.slug,
+    description: attrs.description,
+    price: attrs.price,
+    shortDescription: attrs.shortDescription,
+    materialType: attrs.materialType,
+    finish: attrs.finish,
+    origin: attrs.origin,
+    inStock: attrs.inStock,
+    stockQuantity: attrs.stockQuantity,
+    featured: attrs.featured,
+    category,
+    variations: attrs.variations,
+    mainImage: mainImageWithFullUrls,
+    backgroundImage: backgroundImageWithFullUrls,
+    gallery: galleryWithFullUrls,
+    catalogue: updatedCatalogue,
+    colors: attrs.colors,
+    sizes: attrs.sizes,
+    thickness: attrs.thickness,
   };
 }
 
