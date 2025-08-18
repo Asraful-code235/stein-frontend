@@ -2,7 +2,7 @@ import { getAboutUsData, getAllCategories, getDiscoveryData } from "@/lib/api";
 import React from "react";
 import Vision from "@/components/home/Vision";
 import QuoteSection from "@/components/home/StorySection";
-import Image from "next/image"; // ✅ ADD THIS
+import Image from "next/image"; 
 import img from "@/assets/about.png";
 
 export default async function Page({ params }: any) {
@@ -10,7 +10,8 @@ export default async function Page({ params }: any) {
   const categoriesData = await getAllCategories(params.locale);
   const getaboutus = await getAboutUsData(params.locale);
   const { categories, details } = categoriesData;
-  const { title, subTitle, image, description }: any = getaboutus;
+  const { title, subTitle, image, description }: any = getaboutus || {};
+
   if (!discoveryData?.discoveryContent) {
     return <div>Failed to load discovery</div>;
   }
@@ -22,7 +23,7 @@ export default async function Page({ params }: any) {
           {/* Background Image */}
           <div className="absolute inset-0 -z-10">
             <Image
-              src={image}
+              src={image || img}
               alt="Background"
               fill
               className="object-cover brightness-50"

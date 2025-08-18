@@ -175,103 +175,161 @@ export async function getAllCategories(locale: any) {
   const categoriesUrl = `${apiURL}/categories?${categoriesParams.toString()}`;
   const pagesUrl = `${apiURL}/pages?${pagesParams.toString()}`;
 
+  try {
+    const [productsRes, pagesRes] = await Promise.all([
+      authenticatedFetch(categoriesUrl),
+      authenticatedFetch(pagesUrl),
+    ]);
 
-  const [productsRes, pagesRes] = await Promise.all([
-    authenticatedFetch(categoriesUrl),
-    authenticatedFetch(pagesUrl),
-  ]);
+    console.log("Categories API status:", productsRes.status);
+    console.log("Pages API status:", pagesRes.status);
 
-  // 3️⃣ Error-check
-  if (!productsRes.ok) {
-    throw new Error(`Products fetch failed: ${productsRes.statusText}`);
+    // 3️⃣ Handle API responses with fallbacks
+    let productsData = [];
+    let pagesData = [];
+
+    if (productsRes.ok) {
+      const productsJson = await productsRes.json();
+      productsData = productsJson.data || [];
+    } else {
+      console.error(`Categories fetch failed: ${productsRes.statusText}`);
+    }
+
+    if (pagesRes.ok) {
+      const pagesJson = await pagesRes.json();
+      pagesData = pagesJson.data || [];
+    } else {
+      console.error(`Pages fetch failed: ${pagesRes.statusText}`);
+    }
+
+    // 5️⃣ Extract premium-products section info (with fallback)
+    const page = pagesData?.[0];
+    const premiumSection = page?.Sections?.find(
+      (sec: any) => sec.__component === "common.premium-products"
+    );
+
+    // Provide fallback details if premium section doesn't exist
+    const details = {
+      premiumBackgroundImage: premiumSection?.backgroundImage?.url
+        ? `${assetURL}${premiumSection.backgroundImage.url}`
+        : null,
+      premiumDetails: {
+        title: premiumSection?.commonSection?.title ?? "Premium Materials",
+        subTitle:
+          premiumSection?.commonSection?.subTitle ?? "Quality & Excellence",
+        description:
+          premiumSection?.commonSection?.description ??
+          "Discover our premium collection of materials for your projects.",
+      },
+    };
+
+    // 6️⃣ Shape categories array with backgroundImage
+    const categories = productsData.map((category: any) => ({
+      id: category.id,
+      title: category.name,
+      slug: category?.slug,
+      description: category.description,
+      documentId: category.documentId,
+      createdAt: category.createdAt,
+      updatedAt: category.updatedAt,
+      publishedAt: category.publishedAt,
+      backgroundImage: category.backgroundImage?.url
+        ? `${assetURL}${category.backgroundImage.url}`
+        : null,
+      backgroundImageAlt: category.backgroundImage?.alternativeText || "",
+      backgroundImageName: category.backgroundImage?.name || "",
+    }));
+
+    return {
+      details,
+      categories,
+    };
+  } catch (error) {
+    console.error("Error in getAllCategories:", error);
+    // ✅ Return default data on error
+    return {
+      details: {
+        premiumBackgroundImage: null,
+        premiumDetails: {
+          title: "Premium Materials",
+          subTitle: "Quality & Excellence",
+          description: "Discover our premium collection of materials for your projects.",
+        },
+      },
+      categories: [],
+    };
   }
-  if (!pagesRes.ok) {
-    throw new Error(`Pages fetch failed: ${pagesRes.statusText}`);
-  }
-
-  // 4️⃣ JSON-parse in parallel
-  const [{ data: productsData }, { data: pagesData }] = await Promise.all([
-    productsRes.json(),
-    pagesRes.json(),
-  ]);
-
-  // 5️⃣ Extract premium-products section info (with fallback)
-  const page = pagesData?.[0];
-  const premiumSection = page?.Sections?.find(
-    (sec: any) => sec.__component === "common.premium-products"
-  );
-
-
-  // Provide fallback details if premium section doesn't exist
-  const details = {
-    premiumBackgroundImage: premiumSection?.backgroundImage?.url
-      ? `${assetURL}${premiumSection.backgroundImage.url}`
-      : null,
-    premiumDetails: {
-      title: premiumSection?.commonSection?.title ?? "Premium Materials",
-      subTitle:
-        premiumSection?.commonSection?.subTitle ?? "Quality & Excellence",
-      description:
-        premiumSection?.commonSection?.description ??
-        "Discover our premium collection of materials for your projects.",
-    },
-  };
-
-
-
-  // 6️⃣ Shape categories array with backgroundImage
-  const categories = productsData.map((category: any) => ({
-    id: category.id,
-    title: category.name,
-    slug: category?.slug,
-    description: category.description,
-    documentId: category.documentId,
-    createdAt: category.createdAt,
-    updatedAt: category.updatedAt,
-    publishedAt: category.publishedAt,
-    backgroundImage: category.backgroundImage?.url
-      ? `${assetURL}${category.backgroundImage.url}`
-      : null,
-    backgroundImageAlt: category.backgroundImage?.alternativeText || "",
-    backgroundImageName: category.backgroundImage?.name || "",
-  }));
-  return {
-    details,
-    categories,
-  };
 }
 
 export async function getDiscoveryData(locale: string) {
   const apiURL = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
-  const assetURL = apiURL.replace(/\/api\/?$/, "");
 
   const params = new URLSearchParams({
     locale: locale,
     "populate[Sections][populate]": "*",
   });
 
-  const [discoveryRes] = await Promise.all([
-    authenticatedFetch(`${apiURL}/pages?${params.toString()}`),
-  ]);
+  try {
+    const discoveryRes = await authenticatedFetch(`${apiURL}/pages?${params.toString()}`);
 
-  // ✅ Parse JSON
-  const discoveryJson = await discoveryRes.json();
+    if (!discoveryRes.ok) {
+      console.error("Discovery API failed:", discoveryRes.status, discoveryRes.statusText);
+      throw new Error("Failed to fetch discovery data");
+    }
 
-  // ✅ Find the discovery section
-  const discoveryData = discoveryJson?.data?.[0]?.Sections?.find(
-    (section: any) => section.__component === "common.discovery-section"
-  );
+    // ✅ Parse JSON
+    const discoveryJson = await discoveryRes.json();
 
-  const discoveryContent = {
-    title: discoveryData?.DiscoverySection?.title || "",
-    subTitle: discoveryData?.DiscoverySection?.subTitle || "",
-    description: discoveryData?.DiscoverySection?.description || "",
-    backgroundImage: discoveryData?.backgroundImage?.url
-      ? assetURL + discoveryData.backgroundImage.url
-      : "",
-  };
+    // ✅ Find the discovery section - try multiple possible component names
+    let discoveryData = null;
+    if (discoveryJson?.data?.length > 0) {
+      for (const page of discoveryJson.data) {
+        if (page.Sections) {
+          discoveryData = page.Sections.find((section: any) =>
+            section.__component === "common.discovery-section" ||
+            section.__component === "common.discovery" ||
+            section.__component === "sections.discovery" ||
+            section.__component === "discovery-section" ||
+            section.__component === "discovery"
+          );
+          if (discoveryData) break;
+        }
+      }
+    }
 
-  return { discoveryContent };
+    if (!discoveryData) {
+      return {
+        discoveryContent: {
+          title: "Discover",
+          subTitle: "Excellence",
+          description: "Explore our premium materials and exceptional craftsmanship.",
+          backgroundImage: "/img.jpg", // Use existing image
+        }
+      };
+    }
+
+    const discoveryContent = {
+      title: discoveryData?.DiscoverySection?.title || "Discover",
+      subTitle: discoveryData?.DiscoverySection?.subTitle || "Excellence",
+      description: discoveryData?.DiscoverySection?.description || "Explore our premium materials and exceptional craftsmanship.",
+      backgroundImage: discoveryData?.backgroundImage?.url
+        ? `${process.env.NEXT_PUBLIC_BACKEND_URL}${discoveryData.backgroundImage.url}`
+        : "/img.jpg", // Use existing image
+    };
+
+    return { discoveryContent };
+  } catch (error) {
+    console.error("Error in getDiscoveryData:", error);
+    // ✅ Return default data on error
+    return {
+      discoveryContent: {
+        title: "Discover",
+        subTitle: "Excellence",
+        description: "Explore our premium materials and exceptional craftsmanship.",
+        backgroundImage: "/img.jpg", // Use existing image
+      }
+    };
+  }
 }
 
 // 🚀 UPDATED: Complete Project Showcase Function with All Image Fields
@@ -1017,32 +1075,66 @@ export async function getAboutUsData(locale: string) {
     "populate[Sections][populate]": "*",
   });
 
-  const res = await authenticatedFetch(`${apiURL}/pages?${params.toString()}`);
+  try {
+    const res = await authenticatedFetch(`${apiURL}/pages?${params.toString()}`);
 
-  if (!res.ok) throw new Error("Failed to fetch About Us content");
+    if (!res.ok) {
+      console.error("About Us API failed:", res.status, res.statusText);
+      throw new Error("Failed to fetch About Us content");
+    }
 
-  const data = await res.json();
+    const data = await res.json();
 
-  const aboutSection = data?.data?.[0]?.Sections?.find(
-    (section: any) => section.__component === "common.about-us"
-  );
-  if (!aboutSection) return null;
+    // ✅ Look for about-us section in all pages
+    let aboutSection = null;
+    if (data?.data?.length > 0) {
+      for (const page of data.data) {
+        if (page.Sections) {
+          aboutSection = page.Sections.find((section: any) =>
+            section.__component === "common.about-us"
+          );
+          if (aboutSection) {
+            break;
+          }
+        }
+      }
+    }
 
-  const headingData = aboutSection.heading?.[0] || {};
-  const title = headingData.title || "";
-  const subTitle = headingData.subTitle || "";
-  const description = headingData.description || "";
+    if (!aboutSection) {
+      // ✅ Return default data instead of null
+      return {
+        title: "About",
+        subTitle: "Us",
+        description: "Learn more about our company and mission.",
+        image: "/img.jpg", // Use existing image
+      };
+    }
 
-  const image = aboutSection.backgroundImage?.url
-    ? `${process.env.NEXT_PUBLIC_BACKEND_URL}${aboutSection.backgroundImage.url}`
-    : null;
+    const headingData = aboutSection.heading?.[0] || {};
+    const title = headingData.title || "About";
+    const subTitle = headingData.subTitle || "Us";
+    const description = headingData.description || "Learn more about our company and mission.";
 
-  return {
-    title,
-    subTitle,
-    description,
-    image,
-  };
+    const image = aboutSection.backgroundImage?.url
+      ? `${process.env.NEXT_PUBLIC_BACKEND_URL}${aboutSection.backgroundImage.url}`
+      : "/img.jpg"; // Use existing image
+
+    return {
+      title,
+      subTitle,
+      description,
+      image,
+    };
+  } catch (error) {
+    console.error("Error in getAboutUsData:", error);
+    // ✅ Return default data on error instead of throwing
+    return {
+      title: "About",
+      subTitle: "Us",
+      description: "Learn more about our company and mission.",
+      image: "/img.jpg", // Use existing image
+    };
+  }
 }
 
 export async function getCollectionData({ locale }: any) {
