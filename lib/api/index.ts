@@ -910,50 +910,76 @@ export async function SendMessageFormData({ locale }: { locale: string }) {
   };
 }
 
-export async function getProjectsData({ locale }: any) {
+export async function getProjectsData({
+  locale,
+  page = 1,
+  limit = 12
+}: {
+  locale: string;
+  page?: number;
+  limit?: number;
+}) {
   const apiURL = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
 
+  // ✅ STEP 1: Get individual projects for gallery with pagination
   const projectsParams = new URLSearchParams({
     locale: locale,
-    populate: "*",
+    "populate[mainImage]": "*",
+    "pagination[page]": page.toString(),
+    "pagination[pageSize]": limit.toString(),
   });
 
-  const galleriesParams = new URLSearchParams({
-    locale: locale,
-    "populate[card][populate]": "backgroundImage",
-  });
+  try {
+    const projectsRes = await authenticatedFetch(`${apiURL}/projects?${projectsParams.toString()}`);
 
-  const [projectsRes, galleriesRes] = await Promise.all([
-    authenticatedFetch(`${apiURL}/projects?${projectsParams.toString()}`),
-    authenticatedFetch(`${apiURL}/galleries?${galleriesParams.toString()}`),
-  ]);
+    if (!projectsRes.ok) {
+      throw new Error("Failed to fetch projects data");
+    }
 
-  if (!projectsRes.ok || !galleriesRes.ok) {
-    throw new Error("Failed to fetch data");
+    const projectsJson = await projectsRes.json();
+
+    // ✅ STEP 2: Create default banner data (since projects-showcase doesn't exist)
+    const bannerData = {
+      title: "Our",
+      subTitle: "Projects",
+      description: "Discover our latest projects and transformations",
+    };
+
+    // ✅ STEP 4: Map projects to gallery cards format with slug for navigation
+    const projects = projectsJson?.data || [];
+    const galleryCards = projects.map((project: any) => ({
+      id: project.id,
+      title: project.title,
+      description: project.description || project.shortDescription,
+      slug: project.slug, // ✅ Add slug for navigation
+      backgroundImage: project.mainImage?.url
+        ? getAssetUrl(project.mainImage.url)
+        : null,
+      category: {
+        name: project.projectCategory || 'Project'
+      }
+    }));
+
+    // ✅ STEP 5: Extract pagination metadata
+    const pagination = projectsJson?.meta?.pagination || {
+      page: 1,
+      pageSize: limit,
+      pageCount: 1,
+      total: projects.length,
+    };
+
+
+
+    return {
+      projectsHeading: bannerData,
+      galleryCards: galleryCards,
+      pagination: pagination,
+    };
+
+  } catch (error) {
+    console.error("Error fetching projects data:", error);
+    throw error;
   }
-
-  const projectsJson = await projectsRes.json();
-  const galleriesJson = await galleriesRes.json();
-
-  // ✅ Extract all cards from galleries
-  const galleryCards =
-    galleriesJson?.data?.flatMap((gallery: any) => gallery?.card || []) || [];
-
-  // ✅ Optional: Map cards to include only required fields
-  const cards = galleryCards.map((card: any) => ({
-    id: card.id,
-    title: card.title,
-    description: card.description,
-    height: card.height,
-    backgroundImage: card.backgroundImage?.url
-      ? getAssetUrl(card.backgroundImage.url)
-      : null,
-  }));
-
-  return {
-    projectsHeading: projectsJson?.data?.[0]?.heading || "",
-    galleryCards: cards,
-  };
 }
 
 export async function getCatalogueBySlug({ locale, category }: any) {
@@ -1155,21 +1181,17 @@ export async function getProductById({ locale, id }: any) {
     "populate[catalogue][populate][file]": "*",
   });
 
-  console.log(`Fetching product with ID: ${id}`);
-  console.log(`API URL: ${apiURL}/products/${id}?${params.toString()}`);
 
   const res = await authenticatedFetch(
     `${apiURL}/products/${id}?${params.toString()}`
   );
 
-  console.log(`Response status: ${res.status}`);
 
   if (!res.ok) {
     throw new Error(`Failed to fetch product: ${res.status} ${res.statusText}`);
   }
 
   const responseData = await res.json();
-  console.log('Product API response:', responseData);
   const { data } = responseData;
 
   // ✅ FIXED: Handle both Strapi v4 format and flattened format

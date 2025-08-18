@@ -17,7 +17,7 @@ interface ProjectCatalogueProps {
     };
     images: Array<{
       id: string | number;
-      type: 'product' | 'custom';
+      type: "product" | "custom";
       title: string;
       slug?: string;
       image: any;
@@ -55,12 +55,12 @@ const ProjectCatalogueComponent: React.FC<ProjectCatalogueProps> = ({
   const getCategoryUrl = (categorySlug: string) => {
     const params = new URLSearchParams();
 
-    if (categorySlug !== 'all') {
-      params.set('category', categorySlug);
+    if (categorySlug !== "all") {
+      params.set("category", categorySlug);
     }
 
     const queryString = params.toString();
-    return `${window.location.pathname}${queryString ? `?${queryString}` : ''}`;
+    return `${window.location.pathname}${queryString ? `?${queryString}` : ""}`;
   };
 
   // Generate URL for pagination
@@ -68,33 +68,37 @@ const ProjectCatalogueComponent: React.FC<ProjectCatalogueProps> = ({
     const params = new URLSearchParams(searchParams.toString());
 
     if (page === 1) {
-      params.delete('page');
+      params.delete("page");
     } else {
-      params.set('page', page.toString());
+      params.set("page", page.toString());
     }
 
     const queryString = params.toString();
-    return `${window.location.pathname}${queryString ? `?${queryString}` : ''}`;
+    return `${window.location.pathname}${queryString ? `?${queryString}` : ""}`;
   };
 
   // Handle product click
   const handleProductClick = (image: any) => {
-    if (image.type === 'product' && image.slug) {
+    if (image.type === "product" && image.slug) {
       router.push(`/products/${image.slug}`);
     }
   };
 
   // Get image URL with fallback
   const getImageUrl = (image: any) => {
-    if (!image) return '/placeholder-image.jpg';
-    
-    const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL?.replace('/api', '') || 'http://localhost:1337';
-    
+    if (!image) return "/placeholder-image.jpg";
+
+    const baseUrl =
+      process.env.NEXT_PUBLIC_BACKEND_URL?.replace("/api", "") ||
+      "http://localhost:1337";
+
     if (image.url) {
-      return image.url.startsWith('http') ? image.url : `${baseUrl}${image.url}`;
+      return image.url.startsWith("http")
+        ? image.url
+        : `${baseUrl}${image.url}`;
     }
-    
-    return '/placeholder-image.jpg';
+
+    return "/placeholder-image.jpg";
   };
 
   // Generate pagination numbers
@@ -102,20 +106,22 @@ const ProjectCatalogueComponent: React.FC<ProjectCatalogueProps> = ({
     const { page, pageCount } = pagination;
     const numbers = [];
     const maxVisible = 5;
-    
+
     let start = Math.max(1, page - Math.floor(maxVisible / 2));
     let end = Math.min(pageCount, start + maxVisible - 1);
-    
+
     if (end - start + 1 < maxVisible) {
       start = Math.max(1, end - maxVisible + 1);
     }
-    
+
     for (let i = start; i <= end; i++) {
       numbers.push(i);
     }
-    
+
     return numbers;
   };
+
+  console.log("images",images)
 
   return (
     <div className="min-h-screen bg-white">
@@ -137,11 +143,11 @@ const ProjectCatalogueComponent: React.FC<ProjectCatalogueProps> = ({
           {/* Category Filters */}
           <div className="flex flex-wrap gap-4 justify-center mb-8">
             <Link
-              href={getCategoryUrl('all')}
+              href={getCategoryUrl("all")}
               className={`px-6 py-2 rounded-full font-medium transition-colors ${
-                currentCategory === 'all'
-                  ? 'bg-[#CB7856] text-white'
-                  : 'border border-[#CFBBA4] text-[#CFBBA4] hover:bg-[#CFBBA4] hover:text-white'
+                currentCategory === "all"
+                  ? "bg-[#CB7856] text-white"
+                  : "border border-[#CFBBA4] text-[#CFBBA4] hover:bg-[#CFBBA4] hover:text-white"
               }`}
             >
               All Categories
@@ -153,8 +159,8 @@ const ProjectCatalogueComponent: React.FC<ProjectCatalogueProps> = ({
                 href={getCategoryUrl(category.slug)}
                 className={`px-6 py-2 rounded-full font-medium transition-colors ${
                   currentCategory === category.slug
-                    ? 'bg-[#CB7856] text-white'
-                    : 'border border-[#CFBBA4] text-[#CFBBA4] hover:bg-[#CFBBA4] hover:text-white'
+                    ? "bg-[#CB7856] text-white"
+                    : "border border-[#CFBBA4] text-[#CFBBA4] hover:bg-[#CFBBA4] hover:text-white"
                 }`}
               >
                 {category.title || category.name}
@@ -166,14 +172,12 @@ const ProjectCatalogueComponent: React.FC<ProjectCatalogueProps> = ({
           {images.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
               {images.map((image) => (
-                <div
+                <Link
+                  href={`/products/${image.id}`}
                   key={`${image.type}-${image.id}`}
-                  className={`bg-white hover:cursor-pointer rounded-lg shadow overflow-hidden hover:shadow-lg transition relative ${
-                    image.type === 'product' ? 'cursor-pointer' : ''
+                  className={`bg-white hover:cursor-pointer group rounded-lg shadow overflow-hidden hover:shadow-lg transition relative ${
+                    image.type === "product" ? "cursor-pointer" : ""
                   }`}
-                  onClick={() => handleProductClick(image)}
-                  onMouseEnter={() => setHoveredProduct(`${image.type}-${image.id}`)}
-                  onMouseLeave={() => setHoveredProduct(null)}
                 >
                   <div className="h-[300px] bg-gray-200 relative">
                     <Image
@@ -184,23 +188,17 @@ const ProjectCatalogueComponent: React.FC<ProjectCatalogueProps> = ({
                       className="object-cover w-full h-full"
                     />
 
-                    {/* Hover overlay with product title */}
-                    {hoveredProduct === `${image.type}-${image.id}` && (
-                      <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center transition-opacity">
-                        <div className="text-white text-center p-4">
-                          <h3 className="font-semibold text-lg mb-2">
-                            {image.title}
-                          </h3>
-                          {image.type === 'product' && (
-                            <p className="text-sm opacity-90">
-                              Click to view product details
-                            </p>
-                          )}
-                        </div>
+                    <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors duration-300"></div>
+
+                    <div className="absolute inset-0 flex items-end justify-end opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                      <div className="text-white text-left p-4">
+                        <h3 className="text-xl font-bold mb-2">
+                          {image.title}
+                        </h3>
                       </div>
-                    )}
+                    </div>
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
           ) : (
@@ -209,7 +207,7 @@ const ProjectCatalogueComponent: React.FC<ProjectCatalogueProps> = ({
                 No images found for the selected category.
               </p>
               <Link
-                href={getCategoryUrl('all')}
+                href={getCategoryUrl("all")}
                 className="mt-2 text-[#CB7856] hover:underline inline-block"
               >
                 Show all categories
@@ -234,7 +232,8 @@ const ProjectCatalogueComponent: React.FC<ProjectCatalogueProps> = ({
               )}
 
               <span className="px-4 py-2 text-sm text-gray-700">
-                Page {pagination.page} of {pagination.pageCount} ({pagination.total} products)
+                Page {pagination.page} of {pagination.pageCount} (
+                {pagination.total} products)
               </span>
 
               {pagination.page < pagination.pageCount ? (

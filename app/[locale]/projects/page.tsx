@@ -5,17 +5,27 @@ import ErrorBoundary, { ContentErrorFallback, EmptyStateFallback } from "@/compo
 
 export default async function GalleryPage({
   params,
+  searchParams,
 }: {
   params: { locale: string };
+  searchParams: { page?: string };
 }) {
+  const page = parseInt(searchParams.page || '1', 10);
+
   // Fetch data with error handling
-  const Projects = await getProjectsData({ locale: params.locale }).catch(() => ({
+  const Projects = await getProjectsData({
+    locale: params.locale,
+    page: page,
+    limit: 12
+  }).catch(() => ({
     projectsHeading: '',
-    galleryCards: []
+    galleryCards: [],
+    pagination: { page: 1, pageSize: 12, pageCount: 1, total: 0 }
   }));
 
   const first = Projects.projectsHeading;
   const cards = Projects?.galleryCards;
+  const pagination = Projects?.pagination;
 
   return (
     <div className="bg-[#D4C0A8]">
@@ -33,7 +43,7 @@ export default async function GalleryPage({
       <div className="py-8">
         <ErrorBoundary fallback={ContentErrorFallback}>
           {cards && cards.length > 0 ? (
-            <ProjectGallery projects={cards} />
+            <ProjectGallery projects={cards} pagination={pagination} />
           ) : (
             <EmptyStateFallback
               title="No projects available"
