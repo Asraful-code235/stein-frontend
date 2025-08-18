@@ -49,8 +49,6 @@ export default async function Page({ params }: { params: { locale: string } }) {
     details: null,
   };
 
-  console.log("projectShowcase", projectShowcase);
-
   return (
     <ParallaxWrapper>
       <div className="relative">
@@ -62,7 +60,7 @@ export default async function Page({ params }: { params: { locale: string } }) {
           <Vision details={details} data={categories} />
         ) : null}
 
-        {/* <ErrorBoundary fallback={ContentErrorFallback}>
+        <ErrorBoundary fallback={ContentErrorFallback}>
           {discoveryData?.discoveryContent ? (
             <QuoteSection discoveryData={discoveryData.discoveryContent} />
           ) : (
@@ -71,7 +69,7 @@ export default async function Page({ params }: { params: { locale: string } }) {
               description="Our story section is temporarily unavailable."
             />
           )}
-        </ErrorBoundary> */}
+        </ErrorBoundary>
 
         <ErrorBoundary fallback={ContentErrorFallback}>
           {projectShowcase?.images?.length > 0 ? (

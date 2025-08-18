@@ -190,8 +190,8 @@ const ProjectCatalogueComponent: React.FC<ProjectCatalogueProps> = ({
 
                     <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors duration-300"></div>
 
-                    <div className="absolute inset-0 flex items-end justify-end opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      <div className="text-white text-left p-4">
+                    <div className="absolute inset-0 flex items-end justify-start opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                      <div className="text-white text-start p-4">
                         <h3 className="text-xl font-bold mb-2">
                           {image.title}
                         </h3>

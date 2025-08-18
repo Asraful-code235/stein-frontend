@@ -1569,7 +1569,7 @@ export async function getProjectCatalogueBySlug({
             allImages.push({
               id: product.id,
               type: 'product',
-              title: product.title,
+              title: product.name || product.title, // ✅ Use 'name' field which is the actual product name
               slug: product.slug,
               image: product.mainImage,
               category: product.category,

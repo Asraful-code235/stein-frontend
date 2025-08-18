@@ -32,7 +32,6 @@ export default function Navbar({ data }: any) {
 
   const shouldShowNavbar = !isScrollingDown || isHoveringTop;
 
-  console.log("data",data)
 
   return (
     <div className="relative z-50 bg-white">
