@@ -113,13 +113,23 @@ export default function QuoteFormComponent({
 };
 
 
+  // Fallback data when backend data is not available
+  const fallbackFormData = {
+    formTitle: {
+      title: "Request a Quote",
+      description: "Get a detailed quote for your specific project requirements."
+    }
+  };
+
+  const formTitle = data?.formTitle || fallbackFormData.formTitle;
+
   return (
     <div className="mx-auto bg-white border border-[#CB7856] rounded-xl p-6 md:p-8 shadow-md">
       <div className="flex items-center gap-2 mb-2">
         <Image src={quote} height={23} width={23} alt="QuoteIcon" />
-        <h3 className="text-2xl font-semibold">{data.formTitle.title}</h3>
+        <h3 className="text-2xl font-semibold">{formTitle.title}</h3>
       </div>
-      <p className="text-sm mb-6">{data.formTitle.description}</p>
+      <p className="text-sm mb-6">{formTitle.description}</p>
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="grid grid-cols-2 gap-4">

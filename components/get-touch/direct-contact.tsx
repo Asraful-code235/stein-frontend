@@ -3,20 +3,53 @@ import Image from "next/image";
 
 const DirectContactInfo: FC<any> = ({ data }: any) => {
   const backendURL = process.env.NEXT_PUBLIC_BACKEND_URL;
+
+  // Fallback data when backend data is not available
+  const fallbackData = {
+    heading: {
+      title: "Direct",
+      subTitle: "Contact",
+      description: "Get in touch with us directly through any of these channels."
+    },
+    contactCards: [
+      {
+        id: 1,
+        title: "Email",
+        description: "info@steinmarine.de",
+        icon: null
+      },
+      {
+        id: 2,
+        title: "Phone",
+        description: "+49 (0) 123 456 789",
+        icon: null
+      },
+      {
+        id: 3,
+        title: "Address",
+        description: "Hamburg, Germany",
+        icon: null
+      }
+    ]
+  };
+
+  const heading = data?.heading || fallbackData.heading;
+  const contactCards = data?.contactCards?.length > 0 ? data.contactCards : fallbackData.contactCards;
+
   return (
     <div className="p-8 max-w-7xl mx-auto">
       <div className="space-y-6">
         <h1 className="text-3xl font-bold text-center text-[36px] text-black">
-          {data?.heading?.title}{" "}
+          {heading?.title}{" "}
           <span className="text-[#CB7856] font-inter">
-            {data?.heading?.subTitle}
+            {heading?.subTitle}
           </span>
         </h1>
 
-        <p className="text-black text-center">{data?.heading?.description}</p>
+        <p className="text-black text-center">{heading?.description}</p>
 
         <div className="flex flex-col md:flex-row gap-6 pt-6">
-          {data?.contactCards?.map((card: any) => {
+          {contactCards?.map((card: any) => {
             const iconUrl = card?.icon?.url
               ? `${backendURL}${card.icon.url}`
               : null;
@@ -37,7 +70,7 @@ const DirectContactInfo: FC<any> = ({ data }: any) => {
                     {card?.title}
                   </h2>
                   <p className="text-[16px] font-inter text-black">
-                    {card?.valuetwo}
+                    {card?.description || card?.valuetwo}
                   </p>
                   <p className="text-[16px] font-inter text-black">
                     {card?.valueone}

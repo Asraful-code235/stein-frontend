@@ -82,13 +82,13 @@ export default async function Page({ params }: { params: { locale: string } }) {
           )}
         </ErrorBoundary>
 
-        {/* <ErrorBoundary fallback={ContentErrorFallback}>
+        <ErrorBoundary fallback={ContentErrorFallback}>
           <Collections
             collectionCards={collectionCards?.collections || []}
             data={collectionData}
             locale={params?.locale}
           />
-        </ErrorBoundary> */}
+        </ErrorBoundary>
       </div>
     </ParallaxWrapper>
   );

@@ -1534,18 +1534,26 @@ export async function getInTouchHeadingData({ locale }: any) {
     "populate[Sections][populate]": "*",
   });
 
-  const res = await authenticatedFetch(
-    `${apiURL}/api/pages?${params.toString()}`
-  );
+  try {
+    const res = await authenticatedFetch(
+      `${apiURL}/api/pages?${params.toString()}`
+    );
 
-  if (!res.ok) throw new Error("Failed to fetch Growth content");
+    if (!res.ok) {
+      console.warn("Failed to fetch pages for get-in-touch data");
+      return null;
+    }
 
-  const data = await res.json();
-  const getInTouchSectionDetails = data?.data?.[0]?.Sections?.find(
-    (section: any) => section.__component === "common.get-in-touch"
-  );
+    const data = await res.json();
+    const getInTouchSectionDetails = data?.data?.[0]?.Sections?.find(
+      (section: any) => section.__component === "common.get-in-touch"
+    );
 
-  return getInTouchSectionDetails;
+    return getInTouchSectionDetails || null;
+  } catch (error) {
+    console.error("Error fetching get-in-touch heading data:", error);
+    return null;
+  }
 }
 
 export async function getCatalogueHeadingData({ locale }: any) {
@@ -1739,54 +1747,88 @@ export async function getDirectContactData({ locale }: any) {
     "populate[Sections][populate]": "*",
   });
 
-  // First fetch - DO NOT CHANGE
-  const res = await authenticatedFetch(
-    `${apiURL}/api/pages?${params.toString()}`
-  );
+  try {
+    // First fetch - get pages data
+    const res = await authenticatedFetch(
+      `${apiURL}/api/pages?${params.toString()}`
+    );
 
-  if (!res.ok) {
-    throw new Error("Failed to fetch direct contact content");
+    if (!res.ok) {
+      console.warn("Failed to fetch pages for direct contact data");
+      return null;
+    }
+
+    const data = await res.json();
+
+    const directSection = data?.data?.[0]?.Sections?.find(
+      (section: any) => section.__component === "common.direct-contact"
+    );
+
+    if (!directSection) {
+      console.warn("No direct-contact section found in pages");
+      return null;
+    }
+
+    const {
+      id: sectionId,
+      directContactComponentHeading: {
+        id: headingId,
+        title = "",
+        subTitle = "",
+        description = "",
+      } = {},
+    } = directSection;
+
+    // Second fetch - get contact details
+    try {
+      const contactRes = await authenticatedFetch(
+        `${apiURL}/api/contact?populate[contactDetails][populate]=icon`
+      );
+
+      if (!contactRes.ok) {
+        console.warn("Failed to fetch contact details, using section data only");
+        return {
+          sectionId,
+          heading: {
+            id: headingId,
+            title,
+            subTitle,
+            description,
+          },
+          contactCards: [],
+        };
+      }
+
+      const contactData = await contactRes.json();
+      const contactCards = contactData?.data?.contactDetails || [];
+
+      return {
+        sectionId,
+        heading: {
+          id: headingId,
+          title,
+          subTitle,
+          description,
+        },
+        contactCards,
+      };
+    } catch (contactError) {
+      console.error("Error fetching contact details:", contactError);
+      return {
+        sectionId,
+        heading: {
+          id: headingId,
+          title,
+          subTitle,
+          description,
+        },
+        contactCards: [],
+      };
+    }
+  } catch (error) {
+    console.error("Error fetching direct contact data:", error);
+    return null;
   }
-
-  const data = await res.json();
-
-  const directSection = data?.data?.[0]?.Sections?.find(
-    (section: any) => section.__component === "common.direct-contact"
-  );
-
-  if (!directSection) return null;
-
-  const {
-    id: sectionId,
-    directContactComponentHeading: {
-      id: headingId,
-      title = "",
-      subTitle = "",
-      description = "",
-    } = {},
-  } = directSection;
-
-  const contactRes = await authenticatedFetch(
-    `${apiURL}/api/contact?populate[contactDetails][populate]=icon`
-  );
-
-  if (!contactRes.ok) {
-    throw new Error("Failed to fetch contact card details");
-  }
-
-  const contactData = await contactRes.json();
-
-  const contactCards = contactData?.data?.contactDetails || [];
-  return {
-    sectionId,
-    heading: {
-      id: headingId,
-      title,
-      subTitle,
-      description,
-    },
-    contactCards,
-  };
 }
 
 // New API functions based on updated content types
